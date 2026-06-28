@@ -120,21 +120,35 @@ export default function DiadaDetail() {
 
       <div className="detail-section-title">
         <span>Resultats</span>
-        <span className="muted-link">{diada.origen === 'cccc' ? 'Font: agenda CCCC' : 'Afegida per la comunitat'}</span>
+        {diada.origen === 'cccc' && <span className="muted-link">Font: agenda CCCC</span>}
+        {diada.origen === 'premsa' && diada.font && (
+          <a href={diada.font} target="_blank" rel="noreferrer" className="muted-link">
+            Font: premsa ↗
+          </a>
+        )}
+        {(!diada.origen || diada.origen === 'comunitat') && <span className="muted-link">Afegida per la comunitat</span>}
       </div>
-      {Object.entries(diada.resultats || {}).map(([colla, resultats]) => (
-        <div key={colla} className="result-block">
-          <div className="colla-n">{colla}</div>
-          {resultats.map((r) => (
-            <div key={r.castell} className="result-row">
-              <span>{r.castell}</span>
-              <span className={`outcome ${r.resultat === 'descarregat' ? 'ok' : r.resultat === 'carregat' ? 'mid' : 'low'}`}>
-                {r.resultat}
-              </span>
-            </div>
-          ))}
-        </div>
-      ))}
+      {Object.keys(diada.resultats || {}).length === 0 ? (
+        <p className="empty-msg">
+          {diada.origen === 'premsa'
+            ? 'Diada real (data, lloc i colles confirmats), però encara no hi ha resultats carregats.'
+            : 'Encara no hi ha resultats per a aquesta diada.'}
+        </p>
+      ) : (
+        Object.entries(diada.resultats).map(([colla, resultats]) => (
+          <div key={colla} className="result-block">
+            <div className="colla-n">{colla}</div>
+            {resultats.map((r) => (
+              <div key={r.castell} className="result-row">
+                <span>{r.castell}</span>
+                <span className={`outcome ${r.resultat === 'descarregat' ? 'ok' : r.resultat === 'carregat' ? 'mid' : 'low'}`}>
+                  {r.resultat}
+                </span>
+              </div>
+            ))}
+          </div>
+        ))
+      )}
       <div className="detail-footer">
         {assistencia ? (
           <div className="detail-footer-marked">

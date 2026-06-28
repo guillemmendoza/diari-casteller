@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { totesLesColles } from '../data/mockProfile'
+import { totesLesColles } from '../data/collesActives'
 
 // Selector múltiple de colles amb cercador, a l'estil "tria els equips que
 // segueixes" d'una app esportiva. value/onChange treballen amb arrays de noms.

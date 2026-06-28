@@ -2,12 +2,19 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import RoleTag from '../components/RoleTag'
 import MemberChip from '../components/MemberChip'
-import MapaCatalunya from '../components/MapaCatalunya'
 import ColliesPicker from '../components/ColliesPicker'
 import { llistarDiades } from '../lib/diades'
 import { getAssistencies } from '../lib/store'
 import { desarPerfil } from '../lib/profile'
 import { useAuth } from '../context/AuthContext'
+
+// Nota: el mapa de municipis (src/components/MapaCatalunya.jsx +
+// src/data/municipisCatalunya.js) està fet i funciona, però pesa molt
+// (947 formes SVG) i feia que el perfil es notés lent en mòbils, sobretot
+// just després de crear el compte. El deixem de banda intencionadament:
+// és perfecte per a un "resum de l'any" tipus Spotify Wrapped a final de
+// temporada, no per mostrar-se sempre. Quan es vulgui recuperar, només
+// cal tornar a importar el component i passar-li `poblacions`.
 
 export default function Profile() {
   const { carregant, autenticat, userId, perfil, refrescaPerfil, tancarSessio } = useAuth()
@@ -58,16 +65,6 @@ export default function Profile() {
   const recompte = { pinya: 0, veure: 0, casa: 0 }
   entrades.forEach((e) => recompte[e.assistencia.rol]++)
   const total = entrades.length || 1
-
-  const poblacionsMapa = Object.values(
-    entrades.reduce((acc, e) => {
-      const existent = acc[e.poblacio] || { nom: e.poblacio, pinya: false, total: 0 }
-      existent.total += 1
-      if (e.assistencia.rol === 'pinya') existent.pinya = true
-      acc[e.poblacio] = existent
-      return acc
-    }, {})
-  )
 
   async function desarEdicio(e) {
     e.preventDefault()
@@ -183,15 +180,6 @@ export default function Profile() {
           <div className="pinya" style={{ width: `${(recompte.pinya / total) * 100}%` }} />
           <div className="veure" style={{ width: `${(recompte.veure / total) * 100}%` }} />
           <div className="casa" style={{ width: `${(recompte.casa / total) * 100}%` }} />
-        </div>
-      </div>
-
-      <div className="section-title">El teu mapa</div>
-      <div className="catalunya-map-wrap">
-        <MapaCatalunya poblacions={poblacionsMapa} />
-        <div className="mapa-legend">
-          <span><span className="dot pinya" /> Hi vas fer pinya</span>
-          <span><span className="dot vist" /> Vist</span>
         </div>
       </div>
 

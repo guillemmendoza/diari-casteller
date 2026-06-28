@@ -7,31 +7,8 @@ export const mockProfile = {
   collaMembre: 'Llamps de la Riba',
 }
 
-// Colles 100% inventades — cap coincideix amb cap colla real del món
-// casteller. Veure src/data/mockDiades.js per més detalls.
-export const totesLesColles = [
-  'Esquirols de Vallclara',
-  'Picarols de Riudecols',
-  'Llamps de la Riba',
-  'Trabucaires del Pinell de Brai',
-  'Gavarres de Pinós',
-  'Falcons del Bruc',
-  'Lluernes de Gallifa',
-  'Roures de Calafell',
-  'Margalls de Begues',
-  'Bocs de Vacarisses',
-  'Cabirols del Montmell',
-  'Picots de Rasquera',
-  'Saurins de Capafonts',
-  'Mussols de Bonastre',
-  'Lleons de Riudoms',
-  'Voltors de Querol',
-  'Genets de Pradell de la Teixeta',
-  "Falgueres de Vilobí del Penedès",
-  'Ginestes de Rocafort de Queralt',
-  'Cingles de Prades',
-  "Matzers de l'Espluga de Francolí",
-  'Estaquirots de la Granadella',
-  'Belluga-cues de Constantí',
-  'Set-i-tres del Catllar',
-]
+// Nota: la llista de colles 100% inventades que hi havia aquí (per a les
+// diades de mentida) ja no s'exporta des d'aquí. El selector de colles
+// (ColliesPicker, AddDiada) ara fa servir el llistat REAL de
+// src/data/collesActives.js. Els noms inventats de mockDiades.js
+// segueixen sent inventats, només viuen ja dins d'aquell fitxer.

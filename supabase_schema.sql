@@ -1,15 +1,15 @@
 -- Diari casteller — esquema complet de Supabase.
 -- Inclou: login real + colla (profiles), diades públiques (diada),
--- diari personal (assistencia, amb visibilitat pública/privada) i amics
--- (amistats), amb cerca d'usuaris.
+-- amics (amistats) i diari personal (assistencia, amb visibilitat
+-- pública/privada), amb cerca d'usuaris.
 --
 -- Executa això sencer a: Supabase → SQL Editor → New query → Run.
 -- És idempotent: el pots tornar a executar sense que peti ni dupliqui res.
--- Si ja tenies les taules `profiles`/`diada`/`assistencia` d'una versió
--- anterior, també et serveix aquest fitxer sencer (no cal cap pas extra).
+-- Si ja tenies les taules d'una versió anterior, també et serveix aquest
+-- fitxer sencer (no cal cap pas extra).
 
 -- ============================================================
--- 1) PROFILES — un perfil per usuari autenticat (nom + colla)
+-- 1) PROFILES — un perfil per usuari autenticat (nom, cognom, usuari, colles)
 -- ============================================================
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -69,12 +69,21 @@ create table if not exists public.diada (
   colles jsonb not null default '[]'::jsonb,
   resultats jsonb not null default '{}'::jsonb,
   creat_per uuid references public.profiles(id) on delete set null,
-  origen text not null default 'comunitat' check (origen in ('comunitat', 'cccc'))
+  origen text not null default 'comunitat' check (origen in ('comunitat', 'cccc', 'premsa')),
+  font text
 );
 
 -- Si la taula ja existia d'una versió anterior sense aquestes columnes:
 alter table public.diada add column if not exists creat_per uuid references public.profiles(id) on delete set null;
 alter table public.diada add column if not exists origen text not null default 'comunitat';
+alter table public.diada add column if not exists font text;
+
+-- 'premsa' = diada real (data/lloc/colles certs, tret de premsa o fonts
+-- cíviques) però encara sense resultats, fins tenir permís de la CCCC.
+-- Si la restricció ja existia d'una versió anterior sense aquest valor,
+-- s'actualitza perquè no rebutgi els inserts.
+alter table public.diada drop constraint if exists diada_origen_check;
+alter table public.diada add constraint diada_origen_check check (origen in ('comunitat', 'cccc', 'premsa'));
 
 alter table public.diada enable row level security;
 
@@ -103,67 +112,9 @@ create policy "diada_delete_creador"
   using (auth.uid() = creat_per);
 
 -- ============================================================
--- 3) ASSISTENCIA — una fila per usuari + diada (el "diari" de cadascú).
---    La columna `public` decideix si els AMICS accepts la poden veure.
---    Tu sempre veus la teva, sigui pública o no.
--- ============================================================
-create table if not exists public.assistencia (
-  user_id uuid not null references auth.users(id) on delete cascade,
-  diada_id text not null references public.diada(id) on delete cascade,
-  rol text not null check (rol in ('pinya', 'veure', 'casa')),
-  posicio text,
-  notes text default '',
-  public boolean not null default true,
-  foto_url text,
-  marcat_el timestamptz not null default now(),
-  primary key (user_id, diada_id)
-);
-
--- Si la taula ja existia d'una versió anterior sense aquestes columnes:
-alter table public.assistencia add column if not exists public boolean not null default true;
-alter table public.assistencia add column if not exists posicio text;
-alter table public.assistencia add column if not exists foto_url text;
-
-alter table public.assistencia enable row level security;
-
-drop policy if exists "assist_select_propia" on public.assistencia;
-create policy "assist_select_propia"
-  on public.assistencia for select
-  using (auth.uid() = user_id);
-
--- Amics accepts: només les files que la persona ha marcat com a públiques.
-drop policy if exists "assist_select_amics" on public.assistencia;
-create policy "assist_select_amics"
-  on public.assistencia for select
-  using (
-    public = true
-    and exists (
-      select 1 from public.amistats am
-      where am.estat = 'acceptada'
-        and (
-          (am.usuari_a = auth.uid() and am.usuari_b = assistencia.user_id)
-          or (am.usuari_b = auth.uid() and am.usuari_a = assistencia.user_id)
-        )
-    )
-  );
-
-drop policy if exists "assist_insert_propia" on public.assistencia;
-create policy "assist_insert_propia"
-  on public.assistencia for insert
-  with check (auth.uid() = user_id);
-
-drop policy if exists "assist_update_propia" on public.assistencia;
-create policy "assist_update_propia"
-  on public.assistencia for update
-  using (auth.uid() = user_id);
-
-drop policy if exists "assist_delete_propia" on public.assistencia;
-create policy "assist_delete_propia"
-  on public.assistencia for delete
-  using (auth.uid() = user_id);
-
--- ============================================================
--- 4) AMISTATS — relació d'amistat entre dos usuaris.
+-- 3) AMISTATS — relació d'amistat entre dos usuaris. Es crea ABANS
+--    d'ASSISTENCIA perquè una de les seves polítiques de seguretat hi fa
+--    referència (cal que la taula ja existeixi).
 --    Una sola fila per parella (usuari_a < usuari_b, sempre en aquest
 --    ordre), amb `sollicitat_per` indicant qui va enviar la sol·licitud
 --    i `estat` si encara està pendent o ja s'ha acceptat.
@@ -205,6 +156,68 @@ drop policy if exists "amistats_delete_implicades" on public.amistats;
 create policy "amistats_delete_implicades"
   on public.amistats for delete
   using (auth.uid() = usuari_a or auth.uid() = usuari_b);
+
+-- ============================================================
+-- 4) ASSISTENCIA — una fila per usuari + diada (el "diari" de cadascú).
+--    La columna `public` decideix si els AMICS accepts la poden veure.
+--    Tu sempre veus la teva, sigui pública o no.
+-- ============================================================
+create table if not exists public.assistencia (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  diada_id text not null references public.diada(id) on delete cascade,
+  rol text not null check (rol in ('pinya', 'veure', 'casa')),
+  posicio text, -- llegat, ja no s'usa; veure posicions
+  posicions jsonb not null default '[]'::jsonb,
+  notes text default '',
+  public boolean not null default true,
+  foto_url text,
+  marcat_el timestamptz not null default now(),
+  primary key (user_id, diada_id)
+);
+
+-- Si la taula ja existia d'una versió anterior sense aquestes columnes:
+alter table public.assistencia add column if not exists public boolean not null default true;
+alter table public.assistencia add column if not exists posicio text;
+alter table public.assistencia add column if not exists posicions jsonb not null default '[]'::jsonb;
+alter table public.assistencia add column if not exists foto_url text;
+
+alter table public.assistencia enable row level security;
+
+drop policy if exists "assist_select_propia" on public.assistencia;
+create policy "assist_select_propia"
+  on public.assistencia for select
+  using (auth.uid() = user_id);
+
+-- Amics accepts: només les files que la persona ha marcat com a públiques.
+drop policy if exists "assist_select_amics" on public.assistencia;
+create policy "assist_select_amics"
+  on public.assistencia for select
+  using (
+    public = true
+    and exists (
+      select 1 from public.amistats am
+      where am.estat = 'acceptada'
+        and (
+          (am.usuari_a = auth.uid() and am.usuari_b = assistencia.user_id)
+          or (am.usuari_b = auth.uid() and am.usuari_a = assistencia.user_id)
+        )
+    )
+  );
+
+drop policy if exists "assist_insert_propia" on public.assistencia;
+create policy "assist_insert_propia"
+  on public.assistencia for insert
+  with check (auth.uid() = user_id);
+
+drop policy if exists "assist_update_propia" on public.assistencia;
+create policy "assist_update_propia"
+  on public.assistencia for update
+  using (auth.uid() = user_id);
+
+drop policy if exists "assist_delete_propia" on public.assistencia;
+create policy "assist_delete_propia"
+  on public.assistencia for delete
+  using (auth.uid() = user_id);
 
 -- ============================================================
 -- Resum de privacitat:

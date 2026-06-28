@@ -1,9 +1,15 @@
 import { supabase, supabaseEnabled } from './supabase'
 import { mockDiades } from '../data/mockDiades'
+import { diadesReals } from '../data/diadesReals'
 
 // Únic punt d'accés a les diades. Si en el futur hi ha permís de la CCCC i
 // Supabase configurat, només cal omplir la branca `if (supabaseEnabled)`
 // amb una consulta real — la resta de l'app no s'ha de tocar.
+//
+// En mode de mentida es combinen tres fonts: les diades 100% inventades
+// (mockDiades), les diades REALS trobades a premsa/fonts cíviques sense
+// resultats (diadesReals — veure aquell fitxer per detalls i fonts), i les
+// que l'usuari hagi afegit ell mateix en aquest mòbil.
 
 const KEY_LOCALS = 'diari_casteller_diades_afegides'
 
@@ -26,7 +32,7 @@ export async function llistarDiades() {
   }
   // Mode de mentida: les diades de mentida + les que l'usuari hagi afegit
   // ell mateix en aquest mateix mòbil (no es comparteixen amb ningú més).
-  return [...mockDiades, ...llegirLocals()]
+  return [...mockDiades, ...diadesReals, ...llegirLocals()]
 }
 
 export async function obtenirDiada(id) {
@@ -35,7 +41,7 @@ export async function obtenirDiada(id) {
     if (error) throw error
     return data
   }
-  return [...mockDiades, ...llegirLocals()].find((d) => d.id === id) || null
+  return [...mockDiades, ...diadesReals, ...llegirLocals()].find((d) => d.id === id) || null
 }
 
 const slugify = (s) =>

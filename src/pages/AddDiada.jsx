@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate, Navigate, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { crearDiada } from '../lib/diades'
-import { totesLesColles } from '../data/mockProfile'
+import { totesLesColles } from '../data/collesActives'
 
 const RESULTATS_POSSIBLES = ['descarregat', 'carregat', 'intent desmuntat', 'desmuntat']
 
